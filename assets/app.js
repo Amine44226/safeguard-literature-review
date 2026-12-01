@@ -55,7 +55,7 @@ var App = (function () {
   function outcome7(p) {
     if (!p.s6) return "";
     if (p.s7) return "Included";
-    if (/quality score/.test(p.left)) return "Below 3.5";
+    if (/quality score/.test(p.left)) return "Below 3";
     if (/not obtained/.test(p.left)) return "Full text not obtained";
     return "Not eligible";
   }
@@ -243,7 +243,7 @@ var App = (function () {
     if (n === 4) F.push(["v4", "Venue", venue4]);
     if (n === 5) F.push(["st", "Search", function (p) { return p.st; }]);
     if (n === 6) F.push(["rq6", "Question", function (p) { return p.rq6; }]);
-    if (n === 7) F = [["out", "Outcome", outcome7, ["Included", "Below 3.5", "Not eligible", "Full text not obtained"]],
+    if (n === 7) F = [["out", "Outcome", outcome7, ["Included", "Below 3", "Not eligible", "Full text not obtained"]],
                       ["rq7", "Question", function (p) { return p.rq7; }], ["qs", "Score", function (p) { return p.qs; }]];
     if (n === 0) F = [["reach", "Last step passed", reach, ["2", "3", "4", "5", "6", "7"]],
                       ["st", "Search", function (p) { return p.st; }], ["db", "Database", function (p) { return p.db; }, DBS],
@@ -427,28 +427,30 @@ var App = (function () {
     if (n === 7) {
       html += '<div class="grid2">' + card("What happened to the 93 studies", "Click a bar to list the studies.", '<div id="c1"></div>') +
         card("Included studies per question", "Some studies answer more than one question.", '<div id="c3"></div>' +
-          legend([["c-kept", "High quality (5 to 6)"], ["c-second", "Moderate quality (3.5 to 4.5)"]])) + "</div><div style='height:18px'></div>";
-      html += card("Quality scores", "Six questions, each scored 1, 0.5 or 0. Studies scoring below 3.5 were removed. Click a column to list its studies.",
-        '<div id="c2"></div>' + legend([["c-kept", "Included"], ["c-second", "Below 3.5"], ["c-removed", "Not eligible"]]));
+          legend([["c-kept", "High quality (5 to 6)"], ["c-second", "Moderate quality (3.5 to 4.5)"], ["c-third", "Low quality (3)"]])) + "</div><div style='height:18px'></div>";
+      html += card("Quality scores", "Six questions, each scored 1, 0.5 or 0. Studies scoring below 3 were removed. Click a column to list its studies.",
+        '<div id="c2"></div>' + legend([["c-kept", "Included"], ["c-second", "Below 3"], ["c-removed", "Not eligible"]]));
       charts.push(function () {
         var s6 = P.filter(function (p) { return p.s6; }), m = count(s6, outcome7);
-        var cls = {"Included": "c-kept", "Below 3.5": "c-second", "Not eligible": "c-removed", "Full text not obtained": "c-faint"};
-        bars($("#c1"), ["Included", "Below 3.5", "Not eligible", "Full text not obtained"].map(function (k) {
+        var cls = {"Included": "c-kept", "Below 3": "c-second", "Not eligible": "c-removed", "Full text not obtained": "c-faint"};
+        bars($("#c1"), ["Included", "Below 3", "Not eligible", "Full text not obtained"].map(function (k) {
           return {label: k, parts: [{v: m[k] || 0, cls: cls[k], name: "Studies"}], click: function () { T.set({out: k}); }}; }));
         var inc = s6.filter(function (p) { return p.s7; });
         bars($("#c3"), ["RQ1", "RQ2", "RQ3", "RQ4"].map(function (k) {
-          var q = inc.filter(function (p) { return p.rq7.indexOf(k) >= 0; }), hi = q.filter(function (p) { return p.qb === "High"; }).length;
-          return {label: k, sub: RQ[k], parts: [{v: hi, cls: "c-kept", name: "High"}, {v: q.length - hi, cls: "c-second", name: "Moderate"}],
+          var q = inc.filter(function (p) { return p.rq7.indexOf(k) >= 0; }), hi = q.filter(function (p) { return p.qb === "High"; }).length,
+            lo = q.filter(function (p) { return p.qb === "Low"; }).length;
+          return {label: k, sub: RQ[k], parts: [{v: hi, cls: "c-kept", name: "High"}, {v: q.length - hi - lo, cls: "c-second", name: "Moderate"},
+            {v: lo, cls: "c-third", name: "Low"}],
             click: function () { T.set({out: "Included", rq7: k}); }}; }));
         var scored = s6.filter(function (p) { return p.qs !== ""; }), cols = [];
         for (var v = 1; v <= 6; v += 0.5) {
           var key = v.toFixed(1), g = scored.filter(function (p) { return p.qs === key; });
           var by = count(g, outcome7);
           cols.push({label: key, key: key, parts: [{v: by["Included"] || 0, color: "var(--kept)", name: "Included"},
-            {v: by["Below 3.5"] || 0, color: "var(--second)", name: "Below 3.5"}, {v: by["Not eligible"] || 0, color: "var(--removed)", name: "Not eligible"}]});
+            {v: by["Below 3"] || 0, color: "var(--second)", name: "Below 3"}, {v: by["Not eligible"] || 0, color: "var(--removed)", name: "Not eligible"}]});
         }
         cols.forEach(function (c) { if (c.parts.some(function (pt) { return pt.v; })) c.click = function () { T.set({out: "", qs: c.key}); }; });
-        columns($("#c2"), cols, {cut: 5, cutLabel: "cut-off 3.5", aria: "Quality scores",
+        columns($("#c2"), cols, {cut: 4, cutLabel: "cut-off 3", aria: "Quality scores",
           tipLabel: function (c) { return "Score " + c.label; }});
       });
     }
@@ -465,7 +467,7 @@ var App = (function () {
   function overview() {
     var app = $("#app"), c = CFG.counts, inc = P.filter(function (p) { return p.s7; });
     var html = '<p class="kicker rise">SAFEGUARD · systematic literature review</p>' +
-      '<h1 class="rise">4,520 search results. <span class="dim">47 studies.</span></h1>' +
+      '<h1 class="rise">4,520 search results. <span class="dim">' + c[7] + ' studies.</span></h1>' +
       '<p class="sub rise">How smartphone addiction in young people is measured, what phone data show, which psychological factors and values go with it, and how artificial intelligence detects it. Every selection step can be explored below.</p>';
     html += '<section class="card rise"><div class="head"><h2>The selection, step by step</h2><p>Bar length is to scale. Click a step to explore it.</p></div><div class="funnel">' +
       CFG.steps.map(function (s) {
@@ -478,12 +480,13 @@ var App = (function () {
     html += '<div class="tiles rise">' +
       [[7, "sources searched"], [4, "searches, one per question"], [CFG.read, "full texts read"], [c[7], "studies included"]].map(function (t) {
         return '<div class="tile"><div class="v" data-count="' + t[0] + '">0</div><div class="l">' + esc(t[1]) + "</div></div>"; }).join("") + "</div>";
-    html += '<section class="card rise"><div class="head"><h2>The 47 included studies, by question</h2><p>Click a question to see its studies.</p></div><div class="qs">' +
+    html += '<section class="card rise"><div class="head"><h2>The ' + c[7] + ' included studies, by question</h2><p>Click a question to see its studies.</p></div><div class="qs">' +
       ["RQ1", "RQ2", "RQ3", "RQ4"].map(function (k) {
-        var q = inc.filter(function (p) { return p.rq7.indexOf(k) >= 0; }), hi = q.filter(function (p) { return p.qb === "High"; }).length;
+        var q = inc.filter(function (p) { return p.rq7.indexOf(k) >= 0; }), hi = q.filter(function (p) { return p.qb === "High"; }).length,
+          lo = q.filter(function (p) { return p.qb === "Low"; }).length;
         return '<a class="q" href="step7.html?rq7=' + k + '"><div class="id">' + k + '</div><div class="t">' + esc(RQ[k]) + '</div><div class="v">' + q.length +
-          "<small>studies</small></div>" + '<div class="mini"><span class="c-kept" style="flex:' + hi + '"></span><span class="c-second" style="flex:' + (q.length - hi) + '"></span></div>' +
-          '<div class="legend"><span><i class="c-kept"></i>' + hi + ' high</span><span><i class="c-second"></i>' + (q.length - hi) + " moderate</span></div></a>";
+          "<small>studies</small></div>" + '<div class="mini"><span class="c-kept" style="flex:' + hi + '"></span><span class="c-second" style="flex:' + (q.length - hi - lo) + '"></span><span class="c-third" style="flex:' + lo + '"></span></div>' +
+          '<div class="legend"><span><i class="c-kept"></i>' + hi + ' high</span><span><i class="c-second"></i>' + (q.length - hi - lo) + ' moderate</span><span><i class="c-third"></i>' + lo + " low</span></div></a>";
       }).join("") + "</div></section>";
     html += '<div class="cta rise"><a class="btn primary" href="explorer.html">Explore all ' + fmt(c[2]) + ' studies</a><a class="btn" href="protocol.html">Protocol</a>' +
       '<a class="btn" href="data/studies.csv">studies.csv</a><a class="btn" href="data/search_results.csv">search_results.csv</a></div>' +
